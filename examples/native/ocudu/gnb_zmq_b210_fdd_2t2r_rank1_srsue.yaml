@@ -73,6 +73,15 @@ cell_cfg:
     nof_cell_csi_res: 0
   pusch:
     mcs_table: qam64
+    # max_ue_mcs is load-bearing, not tuning: with CSI-RS disabled (the srsUE
+    # 2-port CSI-RS workaround) UL link adaptation runs on the gNB's own SNR
+    # estimate, which saturates at ~11 dB on this noiseless digital channel
+    # while the actual residual distortion does not follow AWGN statistics.
+    # Uncapped, the gNB retries 16QAM/64QAM into a standing ~20% PUSCH KO
+    # rate and registration survives only by luck (measured bimodal, worse
+    # with more RX ports). Capped at 9, KO drops to zero and full 4T4R
+    # attaches 3/3. See AGENT_PROGRESS.md R3 root-cause section.
+    max_ue_mcs: 9
 
 log:
   filename: @GNB_LOG@

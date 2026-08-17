@@ -45,6 +45,7 @@ def render_gnb_2t2r(source: str, log_dir: Path) -> str:
         "    csi_rs_enabled: false\n": 1,
         "    nof_cell_csi_res: 0\n": 1,
         "  mac_enable: disable\n": 1,
+        "    max_ue_mcs: 9\n": 1,
     }
     for token, count in invariants.items():
         if source.count(token) != count:
@@ -86,7 +87,7 @@ def self_test() -> None:
         "  nof_antennas_dl: 2\n  nof_antennas_ul: 2\n"
         "      ss2_type: ue_dedicated\n      dci_format_0_1_and_1_1: true\n"
         "    csi_rs_enabled: false\n    nof_cell_csi_res: 0\n"
-        "  mac_enable: disable\n"
+        "  mac_enable: disable\n    max_ue_mcs: 9\n"
         "  filename: @GNB_LOG@\n  mac_filename: @GNB_MAC_PCAP@\n"
         "  ngap_filename: @GNB_NGAP_PCAP@\n"
     )
