@@ -2,13 +2,13 @@
 
 **대상 워크스페이스**: `ocudu-gpu-channel-rank1` (브랜치 `rank1-miso-simo`)
 **기준 문서**: 통합 평가 보고서 `mimo-integration-report.html` (2026-08-16 스냅샷) — **Sionna RT 항목 제외** (별도 팀원 담당, 후일 병합)
-**보고 시점**: 2026-08-17 · 모든 수치는 실측이며 출처(게이트 실행 ID/로그)를 §8에 명기
+**보고 시점**: 2026-08-17 · **2026-08-18 갱신** (§6 DL 다중포트 실측 추가, §4·§5 수치 출처 정정, §8 커밋 해시 리베이스 반영) · 모든 수치는 실측이며 출처(게이트 실행 ID/로그)를 §8에 명기
 
 ---
 
 ## 0. 한 문단 요약
 
-평가 보고서가 승인한 rank-1 목표 — **DL 2×1(→4×1) MISO + UL 1×2(→1×4) SIMO, srsUE는 1안테나 유지** — 를 실제 OCUDU gNB ↔ GPU 브로커 ↔ srsUE 5G의 **라이브 end-to-end로 전부 구현·통과**했다. 2포트와 4포트 구성 모두 attach + PDU 세션 + 사용자 평면 ping이 성립하고, **같은 게이트 실행 안에서 wire 캡처로 y = H·x를 재계산해 선언 채널 벡터와 ≤4.6×10⁻⁵ 오차로 일치함을 자동 판정**하며, GPU 처리 시간은 1 ms 슬롯 예산 안에 있다(4×1 kernel p50 12.9 µs). 평가 보고서가 "Not yet demonstrated" delivery gate로 지목했던 라이브 다중포트 증명이 닫혔고, 그 과정에서 발견된 통합 제약 4건은 모두 소스/실측 근거와 함께 해법이 fixture에 정착되었다.
+평가 보고서가 승인한 rank-1 목표 — **DL 2×1(→4×1) MISO + UL 1×2(→1×4) SIMO, srsUE는 1안테나 유지** — 를 실제 OCUDU gNB ↔ GPU 브로커 ↔ srsUE 5G의 **라이브 end-to-end로 구현·통과**했다(DL 다중 브랜치 방사는 CSI 설정에 종속된다 — §6 잔여 한계 참조). 2포트와 4포트 구성 모두 attach + PDU 세션 + 사용자 평면 ping이 성립하고, **같은 게이트 실행 안에서 wire 캡처로 y = H·x를 재계산해 선언 채널 벡터와 ≤4.6×10⁻⁵ 오차로 일치함을 자동 판정**하며, GPU 처리 시간은 1 ms 슬롯 예산 안에 있다(4×1 kernel p50 12.9 µs). 평가 보고서가 "Not yet demonstrated" delivery gate로 지목했던 라이브 다중포트 증명이 닫혔고, 그 과정에서 발견된 통합 제약 4건은 모두 소스/실측 근거와 함께 해법이 fixture에 정착되었다.
 
 ---
 
@@ -20,7 +20,7 @@
 |---|---|---|
 | 이 프로젝트가 다중 안테나 채널을 에뮬레이트할 수 있는가? | **No** — scalar/SISO per node | **Yes** — RadioNode 다중포트 모델, 방향별 행/열 벡터(`fixed_mimo`), 라이브에서 y=Hx ≤4.6e-05 검증 |
 | 2×1/1×2 rank-1이 라이브로 도는가? | Not yet demonstrated (delivery gate) | **Yes** — 게이트 `run-ocudu-rank1-2x1.sh` `result=pass` + 행렬판정 `passed` (실행 `20260817T091805Z`) |
-| 4×1/1×4로 확장되는가? | 계획 (2포트 통과 후 gate) | **Yes** — 게이트 `run-ocudu-rank1-4x1.sh` `result=pass` + UL 4행 전부 y=Hx 통과 (실행 `20260817T091856Z`) |
+| 4×1/1×4로 확장되는가? | 계획 (2포트 통과 후 gate) | **Yes** — 게이트 `run-ocudu-rank1-4x1.sh` `result=pass` + UL 4행 전부 y=Hx 통과 (실행 `20260817T091856Z`). DL은 baseline(CSI-off)에서 포트 0 단독 — §6 참조 |
 | srsUE는 rank-1로 유지되는가? | 요구사항 | **유지** — `nof_antennas = 1` 그대로, 1×1 회귀 게이트 병행 green, 모든 결과는 rank-1 MISO/SIMO로만 기술 |
 
 **Feasibility의 정의를 좁혀 말하면**: "실제 OCUDU 스택과 실제 srsUE가, 우리가 선언한 다중포트 채널 벡터를 통과해, 표준 절차(RA→RRC→NAS 등록→PDU→사용자 평면)를 완주하는가" — 이 정의로 **2포트·4포트 모두 Yes이며, 각 Yes는 반복 실행 가능한 게이트 스크립트로 잠겨 있다.**
@@ -99,8 +99,8 @@ Feasibility의 1차 증거는 "실제 스택이 실제로 완주하는가"이다
 
 | 게이트 | 실행 ID | 결과 | 라이브 y=Hx (허용 1e-04) |
 |---|---|---|---|
-| 2×1 DL + 1×2 UL | `20260817T091805Z` | **pass** | UL row0/row1 ≤ 2.2e-05, DL row 3.7e-08 |
-| 4×1 DL + 1×4 UL | `20260817T091856Z` | **pass** | UL 4행 = 4.6e-05 / 2.2e-05 / 1.7e-05 / 2.8e-05 |
+| 2×1 DL + 1×2 UL | `20260817T091805Z` | **pass** | UL row0 4.563e-05 / row1 2.193e-05, DL row 4.857e-08 |
+| 4×1 DL + 1×4 UL | `20260817T091856Z` | **pass** | UL 4행 = 4.563 / 2.193 / 1.678 / 2.784 (×1e-05), DL row 4.953e-08 |
 | 1×1 srsUE 회귀 | 동일 일자 | **pass** | (기존 경로 무회귀) |
 | 상시 GPU 시퀀스 | 동일 일자 | **9/9 pass** | (합성 relay·AWGN·그래프·2셀·TDL-A 등) |
 
@@ -122,7 +122,7 @@ UL 행별 RMS가 각 선언 계수 크기 |h_r|과 상대오차 ~6×10⁻⁷(fp3
 
 ### 5.3 실시간 예산 (완전 라벨)
 
-Threadripper PRO 7965WX · RTX 5090 1기 · 23.04 MS/s · batch 23040(=1 ms 슬롯) · CUDA 백엔드 · fixed_mimo(1탭)+TDL 체인 · 20 s 게이트 런 · heartbeat 스냅샷 n=18:
+Threadripper PRO 7965WX · RTX 5090 1기 · 23.04 MS/s · batch 23040(=1 ms 슬롯) · CUDA 백엔드 · fixed_mimo(1탭)+TDL 체인 · 20 s 게이트 런 · heartbeat 스냅샷 n=18. 아래 값의 출처 실행은 2×1 `20260817T085923Z`, 4×1 `20260817T090137Z`로, §4가 인용한 통과 런과는 다른 실행이다:
 
 | 구성 | GPU h2d/kernel/d2h p50 (µs) | 노드 process p50 / p99 (µs) | 1 ms 슬롯 대비 |
 |---|---|---|---|
@@ -130,6 +130,8 @@ Threadripper PRO 7965WX · RTX 5090 1기 · 23.04 MS/s · batch 23040(=1 ms 슬�
 | 4×1 | 51.0 / 12.9 / 14.9 | 119.2 / 619.1 | p99 기준 62% |
 
 두 구성 모두 관측 최대치 포함 슬롯 예산 내. 4포트의 p99 여유가 얇아지는 추세는 8포트+ 확장 시 재측정 항목으로 기록되어 있다.
+
+단, h2d/d2h는 런 간 변동이 크다 — 2×1의 h2d p50은 다섯 번의 게이트 런에서 7.7–32.1 µs 범위였다. 커널 시간은 11.0–12.9 µs로 안정적이다. 위 표는 단일 런의 값이므로 대표값이 아니라 라벨된 관측치로 읽어야 한다.
 
 ### 5.4 Oracle precoding 실험 — "이득은 위상 정합에서만 나온다"의 라이브 증명
 
@@ -154,14 +156,17 @@ Feasibility 평가에서 가장 중요한 부분은 "되긴 되는데, **어떤 
 |---|---|---|---|
 | 1 | 2T2R + srsUE용 통념 PDCCH 설정에서 gNB가 기동 거부 | OCUDU validator가 fallback DCI(SS#2)와 DL 안테나 >1의 조합을 금지 (`du_cell_config_validation.cpp:290`) | `ss2_type: ue_dedicated` + `dci_format_0_1_and_1_1: true`. **srsUE가 DCI 0_1/1_1을 실제 지원함을 1×1 대조로 증명** — "srsUE는 common/fallback 필요"라는 통념은 1×1에서만 유효했던 선택임이 판명 |
 | 2 | 2T2R에서 RRC 접속 직후 연결 붕괴 루프 | srsUE PoC가 2포트 NZP-CSI-RS(FD-CDM2) 리소스 매핑 미구현 → connection setup 절차 전체 실패 (srsUE 로그 `Resource mapping is invalid or not implemented`) | `csi_rs_enabled: false` + `nof_cell_csi_res: 0` |
-| 3 | 다중 DL 안테나에서 gNB 기동 거부 | OCUDU가 >1 DL 안테나와 MAC pcap의 조합을 무효 구성으로 거부 | `pcap.mac_enable: disable` |
+| 3 | 다중 DL 안테나에서 gNB 기동 거부 | OCUDU가 >1 DL 안테나와 MAC pcap의 조합을 무효 구성으로 거부. 검사는 코드 스스로 FIXME를 단 보수적 근사이며 조건이 `&& mac.type != "dlt"`이다 | `pcap.mac_enable: disable`. 검증기가 `mac_type: dlt`를 예외로 두므로 되돌릴 여지가 있으나 본 트리는 시도하지 않았다 |
 | 4 | UL 4R에서 등록이 확률적으로 실패 (bimodal) | CSI-off 환경에서 gNB UL 링크어댑테이션이 무노이즈 채널의 포화 SNR 추정(~11 dB)을 신뢰, 64QAM(코드율 0.93)까지 반복 시도 → **상시 ~20% PUSCH KO**(성공 런도 동일 통계) → 등록 크리티컬 구간이 연속 KO에 걸리면 실패. bimodal은 상태가 아니라 생존 확률 | `pusch.max_ue_mcs: 9` — 적용 후 full 4T4R **3연속 완주, KO 0** |
 
 #4의 규명 과정은 방법론 관점에서도 feasibility 신뢰도를 보여준다: 채널/브로커(실패 런의 wire에서도 y=Hx 정확), 링 크기, UE 설정 적용, 재동기, 스트림 원점 위상이 **각각 직접 실측으로 기각**되었고, 겉보기 실패 신호였던 `epre=-inf`는 UE가 보낼 SR이 없는 occasion의 정상 DTX 로그였음이 교차 검증(UE 전송 로그 308회 ↔ gNB 검출 308회, grant된 PUSCH 841:841 대응)으로 판명되었다. **에뮬레이터는 실패 런에서도 무죄였다** — 제약은 전부 통합 상대(스택 정책/UE 구현 범위)에 있었고, 그 경계가 이제 문서화된 지식이다.
 
 ### 정직한 잔여 한계
 
-- **DL에서 gNB port 1 이상은 방사하지 않는다**: srsRAN은 SSB/공용 채널을 port 0에만 싣고, CSI-off + rank-1에서 PDSCH를 [1,0,…]으로 프리코딩한다(캡처 실측). 따라서 라이브 DL의 다중-branch 코히어런트 합성 내용은 합성 게이트(R0/R1)와 oracle 유효채널 실험이 증명을 담당하며, 게이트의 행렬 판정은 이 사실을 `--allow-silent-source`로 **명시 선언**(허용이 아니라 실측 사실의 기록)한다.
+- **DL 다중 포트 방사는 CSI 설정에 종속된다 — baseline(CSI-off) 구성에서는 포트 0 단독**: srsRAN은 SSB·PDCCH·SIB·RAR·페이징을 무조건 포트 0에만 싣는다. PDSCH의 포트 수는 물리 안테나 수가 아니라 UE와 합의한 CSI-MeasConfig에서 유도되며(`ue_configuration.cpp:632` — `nof_dl_ports = csi_meas_cfg ? … : 1`), CSI가 꺼져 있으면 스케줄러가 셀을 1포트로 간주해 "omnidirectional" 코드북(`make_one_layer_one_port(nof_ports, 0)` = [1,0,…])을 집는다. 그래서 baseline 게이트의 DL 캡처는 tx1..3의 RMS가 정확히 0.0이고, 게이트의 행렬 판정은 이 사실을 `--allow-silent-source`로 **명시 선언**(허용이 아니라 실측 사실의 기록)한다. 이 조건에서 DL 다중-branch 코히어런트 내용의 증명은 합성 게이트(R0/R1)와 oracle 유효채널 실험이 담당한다.
+- **CSI를 켜면 네 포트가 실제로 방사하며, 라이브 DL 다중 브랜치가 한 번 실증되었다** (실험 실행 `20260818T063911Z`): TS 38.211 표 7.4.1.5.3-1에서 2포트는 row 3(주파수 할당 6비트 → ASN.1 `other`)이라 srsUE 화이트리스트에 없지만, **4포트는 row 4(3비트 → ASN.1 `row4`, FD-CDM2)로 srsUE가 아는 형태**다. 4T4R에서 `csi_rs_enabled: true`로 돌리면 `Resource mapping is invalid` 0회, RRC 연결 성립, CSI 리포트 실수신(PUCCH F2), **DL 포트 1/2/3 RMS = 0.00305 / 0.003076 / 0.00305**(baseline은 정확히 0.0)이 된다. 그 캡처에 `--allow-silent-source` **없이** 행렬 판정을 돌려 `passed` — DL 행 오차 4.771e-08, **off-diagonal share 0.0824(기준 0.05)**. 즉 gNB가 네 브랜치를 실제로 합성해 보냈고 에뮬레이터가 그것을 정확히 통과시켰다. 제약 ②는 "2포트 미구현"이며 4포트에는 적용되지 않는다.
+- **그럼에도 attach는 완주하지 못하며, 증거와 완주는 배타적이다**: srsUE의 CSI-RS 측정 루틴이 PRB당 RE 1개를 가정한다(기대치 `csi_rs_count(density, RB수)` vs 실제 `RB수 × nof_k` — `csi_rs.c:649`, `:991`). row 4는 CDM 그룹 안에 RE가 2개라 `Unmatched number of RE (212 != 106)`가 뜨고, srsUE는 **그 슬롯의 DL을 통째로 폐기**한다(`Error measuring, aborting work DL`). 결과: 설정 적용 후 PDSCH 복호 0건 → DL NAS 미수신 → `UE did not request a PDU session after 3000ms` → release. CSI-RS 주기를 규격 최댓값 80 ms로 늘리면 폐기가 681→170, PDSCH 복호가 0→3으로 회복되어 NAS가 인증 응답까지 진행하지만, 같은 비율로 포트 1~3의 에너지도 줄어 off-diagonal share가 0.0464로 **기준 미달**이 된다(실행 `20260818T071217Z`). **srsUE를 수정하지 않는 한 라이브 DL 다중브랜치 증거와 완주하는 attach는 동시에 성립하지 않는다.** 본 워크스트림은 통합 상대를 패치하지 않으므로 baseline 게이트는 CSI-off를 유지한다.
+- **게이트의 브로커 바이너리 출처 불일치(미수정)**: 게이트는 `builds/ocudu-gpu-channel-rank1-cuda-release/`를 빌드·ctest하고 그 SHA-256을 `source-evidence.json`에 기록하지만, inner 스크립트는 `builds/ocudu-gpu-channel-cuda-release/`의 브로커를 실행한다(`run-ocudu-rank1-{2x1,4x1}-inner.sh:304`, `run-ocudu-legacy-1x1-inner.sh:298`). 해당 기간에 프로덕션 C++ 변경이 없어 두 빌드는 기능상 동일하나, 기록된 해시는 실제 실행된 바이너리를 가리키지 않으며 향후 C++ 회귀를 게이트가 놓칠 수 있다.
 - `max_ue_mcs: 9`는 CSI-off의 파트너 설정으로서 UL 처리량에 상한을 만든다. 이 워크스트림은 처리량을 주장하지 않으므로 결과 경계 안에 있다.
 - 4포트 실시간 p99 여유(§5.3)는 8포트+ 확장 전 재측정 대상이다.
 
@@ -186,6 +191,7 @@ Feasibility 평가에서 가장 중요한 부분은 "되긴 되는데, **어떤 
 | 위상 스윕 단위테스트 (뮤테이션 검증) | `tests/test_processing.cpp` R1 절 |
 | 작업·규명 전체 서사 (원인 규명, 기각 가설 포함) | `AGENT_PROGRESS.md` "Rank-1 Workstream" 절 |
 | 로드맵·상태·측정 라벨 | `RANK1_MILESTONES.md` |
-| 커밋 이력 | `rank1-miso-simo` 브랜치, 포크 기점 `1ddb240` 이후 (R0–R2: `bbde668`, R3 규명: `a44b8b5`, 게이트 통합: `43aa107`, oracle: `4be3d7f` 외) |
+| 커밋 이력 | `rank1-miso-simo` 브랜치, 포크 기점 `5724f2c` 이후 (R0–R2: `7e68dd6`, R3 규명: `2233abf`, 게이트 통합: `5be0e51`, oracle: `ba3386b` 외). GitHub 푸시 때 브랜치가 리베이스되어 해시가 바뀌었다 — 게이트 산출물의 `channel_head`는 리베이스 이전 해시(예: `a44b8b5` = 현재 `2233abf`)를 담고 있으나, 대응 커밋의 **트리 해시가 모두 동일**하므로 산출물의 내용 유효성은 영향받지 않는다. `a801155`는 upstream 공개 스냅샷이라 그대로다 |
+| DL 다중포트 실험 (CSI-on, 2026-08-18) | `~/ocudu-native-workspace/results/reports/rank1-4x1/20260818T063911Z` (20 ms · `matrix-report.csi-on.no-waiver.json`), `20260818T071217Z` (80 ms · `matrix-report.csi80.no-waiver.json`) — 두 실행 모두 wire 캡처 보존, attach는 미완주 |
 
 *본 문서의 모든 주장은 위 산출물에서 재현 가능하다. 여기 없는 것은 주장하지 않는다.*

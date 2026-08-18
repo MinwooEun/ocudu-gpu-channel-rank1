@@ -126,7 +126,7 @@
   <b>All Sionna RT items are excluded as instructed</b> (owned by another team member; merged later).</p>
   <div class="meta">
     <span class="chip">Workspace <b>ocudu-gpu-channel-rank1</b> · branch <b>rank1-miso-simo</b></span>
-    <span class="chip">Reported <b>2026-08-17</b></span>
+    <span class="chip">Reported <b>2026-08-17</b> · updated <b>2026-08-18</b></span>
     <span class="chip ok">Every number measured · reproducible from the evidence index (§08)</span>
   </div>
   <nav class="toc">
@@ -141,7 +141,7 @@
   <h2>One-paragraph summary</h2>
   <p class="lead">In both the two-port and the four-port configuration, a real srsUE completes attach + PDU session +
   user-plane ping (60 packets, 0% loss); <strong>within the same gate run</strong> a wire capture is recomputed as
-  y&nbsp;=&nbsp;H·x and judged against the declared channel vectors; and GPU processing stays inside the 1&nbsp;ms slot budget.
+  y&nbsp;=&nbsp;H·x and judged against the declared channel vectors; and GPU processing stays inside the 1&nbsp;ms slot budget. DL multi-branch radiation is conditional on the CSI configuration; §06 records what was measured.
   The live multi-port proof the assessment listed as a "Not yet demonstrated" delivery gate is closed, and the four
   integration constraints discovered along the way are each root-caused with the fix baked into the fixtures.</p>
   <div class="stats">
@@ -167,7 +167,7 @@
         <td><span class="ok">Yes</span> — <code>run-ocudu-rank1-2x1.sh</code> <b>result=pass</b> + matrix judgement passed (<span class="mono">20260817T091805Z</span>)</td></tr>
     <tr><td>Does it extend to 4×1 / 1×4?</td>
         <td class="warn">Planned (gated on the two-port pass)</td>
-        <td><span class="ok">Yes</span> — <code>run-ocudu-rank1-4x1.sh</code> <b>result=pass</b> + all four UL rows pass y=Hx (<span class="mono">20260817T091856Z</span>)</td></tr>
+        <td><span class="ok">Yes</span> — <code>run-ocudu-rank1-4x1.sh</code> <b>result=pass</b> + all four UL rows pass y=Hx (<span class="mono">20260817T091856Z</span>). On the DL the baseline (CSI off) radiates port 0 only — see §06</td></tr>
     <tr><td>Does srsUE stay rank-1?</td>
         <td>Requirement</td>
         <td><span class="ok">Kept</span> — <code>nof_antennas = 1</code> unchanged, the 1×1 regression gate stays green, and every result is described as rank-1 MISO/SIMO only</td></tr>
@@ -245,8 +245,8 @@
   </div>
   <div class="tablewrap"><table>
     <tr><th>Gate</th><th>Run ID</th><th>Result</th><th>Live y=Hx (tolerance 1e-04)</th></tr>
-    <tr><td><b>2×1 DL + 1×2 UL</b></td><td class="mono">20260817T091805Z</td><td class="ok">pass</td><td>UL rows ≤ 2.2e-05 · DL row 3.7e-08</td></tr>
-    <tr><td><b>4×1 DL + 1×4 UL</b></td><td class="mono">20260817T091856Z</td><td class="ok">pass</td><td>UL rows = 4.6 / 2.2 / 1.7 / 2.8 ×e-05</td></tr>
+    <tr><td><b>2×1 DL + 1×2 UL</b></td><td class="mono">20260817T091805Z</td><td class="ok">pass</td><td>UL row0 4.563e-05 · row1 2.193e-05 · DL row 4.857e-08</td></tr>
+    <tr><td><b>4×1 DL + 1×4 UL</b></td><td class="mono">20260817T091856Z</td><td class="ok">pass</td><td>UL rows = 4.563 / 2.193 / 1.678 / 2.784 ×e-05 · DL row 4.953e-08</td></tr>
     <tr><td>1×1 srsUE regression</td><td>same day</td><td class="ok">pass</td><td>legacy path unregressed</td></tr>
     <tr><td>Standing GPU sequence</td><td>same day</td><td class="ok">9/9 pass</td><td>synthetic relay · AWGN · graph · two-cell · TDL-A, etc.</td></tr>
   </table></div>
@@ -268,14 +268,14 @@
   </ul>
 
   <h3>Real-time budget (fully labelled)</h3>
-  <p class="mono" style="font-size:13px">Threadripper PRO 7965WX · one RTX 5090 · 23.04 MS/s · batch 23040 (= 1 ms slot) · CUDA backend · fixed_mimo (single tap) + TDL chain · 20 s gate runs · n=18 snapshots</p>
+  <p class="mono" style="font-size:13px">Threadripper PRO 7965WX · one RTX 5090 · 23.04 MS/s · batch 23040 (= 1 ms slot) · CUDA backend · fixed_mimo (single tap) + TDL chain · 20 s gate runs · n=18 snapshots · source runs 2×1 20260817T085923Z / 4×1 20260817T090137Z (different runs from the passing ones cited in §04)</p>
   <div class="tablewrap"><table>
     <tr><th>Config</th><th>GPU h2d / kernel / d2h p50 (µs)</th><th>Node process p50 / p99 (µs)</th><th>Share of the 1 ms slot (p99)</th></tr>
     <tr><td><b>2×1</b></td><td>7.7 / 11.3 / 7.9</td><td>80.2 / 131.9</td><td class="ok">13%</td></tr>
     <tr><td><b>4×1</b></td><td>51.0 / 12.9 / 14.9</td><td>119.2 / 619.1</td><td class="ok">62%</td></tr>
   </table></div>
   <p>Both configurations stay inside the slot budget, observed maxima included. The thinning p99 margin at four ports is
-  recorded as a re-measurement item before any 8-port+ extension.</p>
+  recorded as a re-measurement item before any 8-port+ extension. Note that h2d/d2h vary widely between runs — the 2×1 h2d p50 spanned 7.7–32.1 µs across five gate runs, while only the kernel stayed stable at 11.0–12.9 µs. The table above is a labelled single-run observation, not a representative value.</p>
 
   <h3>The oracle-precoding study — "gain exists only where the phases match", proven live</h3>
   <p>Precoding belongs to the gNB/RU, but srsRAN offers no injection knob — so the emulator declares the
@@ -309,8 +309,8 @@
         <td>The srsUE PoC cannot apply a 2-port NZP-CSI-RS (FD-CDM2) resource — its whole connection-setup procedure dies (UE log: "Resource mapping is invalid or not implemented")</td>
         <td><code>csi_rs_enabled: false</code> + <code>nof_cell_csi_res: 0</code></td></tr>
     <tr><td>3</td><td>gNB refuses to start with multiple DL antennas</td>
-        <td>OCUDU rejects MAC pcap combined with &gt;1 DL antenna as an invalid configuration</td>
-        <td><code>pcap.mac_enable: disable</code></td></tr>
+        <td>OCUDU rejects MAC pcap combined with &gt;1 DL antenna as an invalid configuration. The check is a conservative proxy the code itself marks FIXME, and its condition is <code>&amp;&amp; mac.type != "dlt"</code></td>
+        <td><code>pcap.mac_enable: disable</code> — the validator exempts <code>mac_type: dlt</code>, so this is cheaply reversible, but this tree did not exercise it</td></tr>
     <tr><td>4</td><td>Registration fails probabilistically (bimodal) at UL 4R</td>
         <td>With CSI off, the gNB's UL link adaptation trusts its own SNR estimate — which saturates at ~11 dB on the noiseless channel while the residual distortion is not AWGN — and keeps scheduling 64QAM (rate 0.93), producing a <b>standing ~20% PUSCH KO rate</b> (identical in passing runs). A run dies exactly when a consecutive-KO burst lands on the registration-critical window: the bimodality is survival probability, not a state</td>
         <td><code>pusch.max_ue_mcs: 9</code> — full 4T4R then attaches <b>3/3 with zero KO</b></td></tr>
@@ -324,7 +324,10 @@
   documented knowledge.</div>
   <h3>Honest residual limits</h3>
   <ul class="plain">
-    <li><b>gNB ports ≥ 1 never radiate on the DL in this configuration</b> — srsRAN puts SSB/common channels on port 0 only and precodes rank-1 PDSCH as [1,0,…] (measured on the wire). The DL multi-branch coherent content is therefore proven by the synthetic gates (R0/R1) and the oracle effective-channel study, and the in-gate matrix judgement <b>declares</b> this fact via <code>--allow-silent-source</code> (a recorded statement of a measured fact, not a waived check).</li>
+    <li><b>DL multi-port radiation is conditional on the CSI configuration — in the baseline (CSI off) only port 0 radiates</b> — srsRAN puts SSB, PDCCH, SIB, RAR and paging on port 0 unconditionally. The PDSCH port count is derived not from the physical antenna count but from the CSI-MeasConfig negotiated with the UE (<span class="mono">ue_configuration.cpp:632</span> — <code>nof_dl_ports = csi_meas_cfg ? … : 1</code>), so with CSI disabled the scheduler treats the cell as single-port and picks the "omnidirectional" codebook (<code>make_one_layer_one_port(nof_ports, 0)</code> = [1,0,…]). That is why the baseline gate's DL capture shows tx1..3 RMS at exactly 0.0, and why the matrix judgement <b>declares</b> the fact via <code>--allow-silent-source</code> (a recorded statement of a measured fact, not a waived check). Under this condition the DL multi-branch coherent content is proven by the synthetic gates (R0/R1) and the oracle effective-channel study.</li>
+    <li><b>With CSI enabled all four ports do radiate, and live DL multi-branch combining has now been demonstrated once</b> (experiment <span class="mono">20260818T063911Z</span>) — in TS 38.211 Table 7.4.1.5.3-1 the two-port case is row 3 (6-bit frequency allocation → ASN.1 <code>other</code>), which srsUE's whitelist does not carry; but <b>the four-port case is row 4 (3-bit → ASN.1 <code>row4</code>, FD-CDM2), a shape srsUE does know</b>. Running 4T4R with <code>csi_rs_enabled: true</code> yields zero "Resource mapping is invalid" errors, a completed RRC connection, real CSI reports on PUCCH F2, and <b>DL port 1/2/3 RMS = 0.00305 / 0.003076 / 0.00305</b> (exactly 0.0 in the baseline). Re-judging that capture <b>without</b> <code>--allow-silent-source</code> returns <span class="ok">passed</span> — DL row error 4.771e-08, <b>off-diagonal share 0.0824 against the 0.05 floor</b>. Constraint #2 is a two-port gap and does not apply at four ports.</li>
+    <li><b>The attach still does not complete, and the evidence and the completion are mutually exclusive</b> — srsUE's CSI-RS measurement routine assumes one RE per PRB (expected <code>csi_rs_count(density, nof_rb)</code> vs the actual <code>nof_rb × nof_k</code> — <span class="mono">csi_rs.c:649, :991</span>). Row 4 carries two REs inside a CDM group, so <code>Unmatched number of RE (212 != 106)</code> fires and srsUE <b>discards the whole DL slot</b> (<code>Error measuring, aborting work DL</code>). The consequence: zero PDSCH decoded after the dedicated config is applied → the DL NAS message never arrives → <code>UE did not request a PDU session after 3000ms</code> → release. Raising the CSI-RS period to the spec maximum of 80 ms cuts discards from 681 to 170 and revives PDSCH decoding from 0 to 3, carrying NAS as far as the Authentication Response — but it thins the energy on ports 1–3 by the same factor, dropping the off-diagonal share to 0.0464, <b>below the floor</b> (<span class="mono">20260818T071217Z</span>). <b>Without a fix in srsUE, live DL multi-branch evidence and a completed attach cannot hold at the same time.</b> This workstream does not patch its integration partners, so the baseline gate keeps CSI off.</li>
+    <li><b>Gate broker-binary provenance mismatch (not fixed)</b> — the gate builds, ctests and SHA-256-records <span class="mono">builds/ocudu-gpu-channel-rank1-cuda-release/</span> into <span class="mono">source-evidence.json</span>, but the inner script runs the broker from <span class="mono">builds/ocudu-gpu-channel-cuda-release/</span> (<span class="mono">run-ocudu-rank1-{2x1,4x1}-inner.sh:304</span>, <span class="mono">run-ocudu-legacy-1x1-inner.sh:298</span>). No production C++ changed over this period, so the two builds are functionally identical — but the recorded hash does not name the binary that ran, and the gate could miss a future C++ regression.</li>
     <li><code>max_ue_mcs: 9</code> is the partner setting of CSI-off and caps UL throughput — this workstream makes no throughput claims, so it stays inside the stated result boundary.</li>
     <li>The 4-port real-time p99 margin (§05) is a re-measurement item before any 8-port+ extension.</li>
   </ul>
@@ -357,7 +360,8 @@
     <tr><td>Phase-sweep unit test (mutation-verified)</td><td class="mono">tests/test_processing.cpp — R1 section</td></tr>
     <tr><td>Full work & investigation narrative (incl. eliminated hypotheses)</td><td class="mono">AGENT_PROGRESS.md — "Rank-1 Workstream" section</td></tr>
     <tr><td>Roadmap · status · measurement labels</td><td class="mono">RANK1_MILESTONES.md</td></tr>
-    <tr><td>Commit history</td><td class="mono">branch rank1-miso-simo (fork point 1ddb240 · R0–R2 bbde668 · R3 root cause a44b8b5 · gate integration 43aa107 · oracle 4be3d7f)</td></tr>
+    <tr><td>Commit history</td><td>branch <span class="mono">rank1-miso-simo</span> — fork point <span class="mono">5724f2c</span> · R0–R2 <span class="mono">7e68dd6</span> · R3 root cause <span class="mono">2233abf</span> · gate integration <span class="mono">5be0e51</span> · oracle <span class="mono">ba3386b</span>. The branch was rebased when it was pushed to GitHub, so the hashes changed — the gate artefacts' <span class="mono">channel_head</span> still carries the pre-rebase hash (e.g. <span class="mono">a44b8b5</span> = today's <span class="mono">2233abf</span>), but every corresponding commit has an <b>identical tree hash</b>, so the artefacts remain valid in content. <span class="mono">a801155</span> is the upstream public snapshot and is unchanged.</td></tr>
+    <tr><td>DL multi-port experiment (CSI on, 2026-08-18)</td><td class="mono">results/reports/rank1-4x1/20260818T063911Z (20 ms · matrix-report.csi-on.no-waiver.json) · 20260818T071217Z (80 ms · matrix-report.csi80.no-waiver.json) — wire captures retained, attach did not complete</td></tr>
   </table></div>
 </section>
 
@@ -366,7 +370,7 @@
   absent from that index is claimed. Rank&gt;1, UE receive beamforming, closed-loop PMI, MU-MIMO, and end-to-end 4×4
   MIMO are not results of this workstream. Sionna RT integration is excluded as instructed and will be merged with its
   owner's workstream later.<br>
-  Generated from <span class="mono">docs/rank1-feasibility-report.md</span> · 2026-08-17
+  Generated from <span class="mono">docs/rank1-feasibility-report.md</span> · 2026-08-17 (updated 2026-08-18)
 </footer>
 
 </div>
